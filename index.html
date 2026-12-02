@@ -164,10 +164,50 @@ async function loadAll(){
  checklist=data||[];
  renderSchedules();renderNotes();renderControls();renderHistory();renderChecklist();renderDashboard();
 }
-async function addRow(table,row){
- const {error}=await db.from(table).insert({...row,user_id:user.id});
- if(error){alert('Tidak berhasil menyimpan: '+error.message);return false;}
- await loadAll();return true;
+async function addRow(table, row) {
+  try {
+    if (!user || !user.id) {
+      alert('Gagal: akun belum terdeteksi. Silakan login ulang.');
+      return false;
+    }
+
+    const payload = {
+      ...row,
+      user_id: user.id
+    };
+
+    console.log('Mengirim data:', table, payload);
+
+    const { data, error } = await db
+      .from(table)
+      .insert(payload)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Database error:', error);
+      alert(
+        'GAGAL MENYIMPAN DATA\n\n' +
+        'Tabel: ' + table + '\n' +
+        'Kode: ' + (error.code || '-') + '\n' +
+        'Pesan: ' + error.message + '\n' +
+        'Detail: ' + (error.details || '-') + '\n' +
+        'Petunjuk: ' + (error.hint || '-')
+      );
+      return false;
+    }
+
+    console.log('Data berhasil disimpan:', data);
+    alert('Berhasil! Data sudah tersimpan di database.');
+
+    await loadAll();
+    return true;
+
+  } catch (error) {
+    console.error('Kesalahan aplikasi:', error);
+    alert('Kesalahan aplikasi: ' + error.message);
+    return false;
+  }
 }
 async function removeRow(table,id){
  if(!confirm('Hapus data ini?'))return;
