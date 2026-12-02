@@ -164,179 +164,36 @@ async function loadAll(){
  checklist=data||[];
  renderSchedules();renderNotes();renderControls();renderHistory();renderChecklist();renderDashboard();
 }
+
 async function addRow(table, row) {
   try {
     if (!user || !user.id) {
-      alert('Gagal: akun belum terdeteksi. Silakan login ulang.');
+      alert('Silakan login kembali.');
       return false;
     }
 
-    const payload = {
-      ...row,
-      user_id: user.id
-    };
-
-    console.log('Mengirim data:', table, payload);
-
-    const { data, error } = await db
+    const { error } = await db
       .from(table)
-      .insert(payload)
-      .select()
-      .single();
+      .insert({
+        ...row,
+        user_id: user.id
+      });
 
     if (error) {
-      console.error('Database error:', error);
-      alert(
-        'GAGAL MENYIMPAN DATA\n\n' +
-        'Tabel: ' + table + '\n' +
-        'Kode: ' + (error.code || '-') + '\n' +
-        'Pesan: ' + error.message + '\n' +
-        'Detail: ' + (error.details || '-') + '\n' +
-        'Petunjuk: ' + (error.hint || '-')
-      );
+      console.error('Gagal menyimpan:', error);
+      alert('Gagal menyimpan: ' + error.message);
       return false;
     }
 
-    console.log('Data berhasil disimpan:', data);
-    alert('Berhasil! Data sudah tersimpan di database.');
-
     await loadAll();
+    alert('Data berhasil disimpan.');
     return true;
 
   } catch (error) {
-    console.error('Kesalahan aplikasi:', error);
-    alert('Kesalahan aplikasi: ' + error.message);
-    return false;
-  }
-}
-
-
-async function updateRow(table, id, changes) {
-  if (!user || !user.id) {
-    alert('Silakan login kembali.');
-    return false;
-  }
-
-  const { error } = await db
-    .from(table)
-    .update(changes)
-    .eq('id', id)
-    .eq('user_id', user.id);
-
-  if (error) {
-    alert('Gagal memperbarui data: ' + error.message);
     console.error(error);
+    alert('Terjadi kesalahan: ' + error.message);
     return false;
   }
-
-  await loadAll();
-  alert('Data berhasil diperbarui.');
-  return true;
-}
-
-// EDIT JADWAL BRACE
-async function editSchedule(id) {
-  const s = schedules.find(x => String(x.id) === String(id));
-  if (!s) return alert('Jadwal tidak ditemukan.');
-
-  const kind = prompt('Jenis pengingat:', s.kind);
-  if (kind === null) return;
-
-  const time = prompt('Jam (HH:MM):', s.time);
-  if (time === null) return;
-  if (!/^\d{2}:\d{2}$/.test(time)) {
-    return alert('Format jam harus HH:MM.');
-  }
-
-  const day = prompt(
-    'Hari: everyday, weekdays, atau weekends',
-    s.day_rule
-  );
-  if (day === null) return;
-  if (!['everyday', 'weekdays', 'weekends'].includes(day)) {
-    return alert('Pilihan hari tidak valid.');
-  }
-
-  const description = prompt('Keterangan:', s.description || '');
-  if (description === null) return;
-
-  await updateRow('brace_schedules', id, {
-    kind: kind.trim(),
-    time,
-    day_rule: day,
-    description: description.trim()
-  });
-}
-
-// EDIT CATATAN HARIAN
-async function editNote(id) {
-  const n = notes.find(x => String(x.id) === String(id));
-  if (!n) return alert('Catatan tidak ditemukan.');
-
-  const date = prompt('Tanggal (YYYY-MM-DD):', n.note_date);
-  if (date === null) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return alert('Format tanggal tidak valid.');
-  }
-
-  const skin = prompt(
-    'Kondisi kulit:',
-    n.skin_condition
-  );
-  if (skin === null) return;
-
-  const comfort = prompt(
-    'Kenyamanan anak:',
-    n.comfort_level
-  );
-  if (comfort === null) return;
-
-  const noteText = prompt(
-    'Catatan / keluhan:',
-    n.note_text || ''
-  );
-  if (noteText === null) return;
-
-  await updateRow('daily_notes', id, {
-    note_date: date,
-    skin_condition: skin.trim(),
-    comfort_level: comfort.trim(),
-    note_text: noteText.trim()
-  });
-}
-
-// EDIT JADWAL KONTROL
-async function editControl(id) {
-  const c = controls.find(x => String(x.id) === String(id));
-  if (!c) return alert('Jadwal kontrol tidak ditemukan.');
-
-  const date = prompt(
-    'Tanggal kontrol (YYYY-MM-DD):',
-    c.control_date
-  );
-  if (date === null) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return alert('Format tanggal tidak valid.');
-  }
-
-  const time = prompt('Jam kontrol (HH:MM):', c.control_time || '');
-  if (time === null) return;
-  if (time && !/^\d{2}:\d{2}$/.test(time)) {
-    return alert('Format jam harus HH:MM.');
-  }
-
-  const place = prompt('Tempat / dokter / klinik:', c.place || '');
-  if (place === null) return;
-
-  const note = prompt('Catatan:', c.note || '');
-  if (note === null) return;
-
-  await updateRow('control_appointments', id, {
-    control_date: date,
-    control_time: time || null,
-    place: place.trim(),
-    note: note.trim()
-  });
 }
 
 async function removeRow(table,id){
