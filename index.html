@@ -214,26 +214,35 @@ $('scheduleForm').onsubmit=async e=>{
  if(ok) e.target.reset();
 };
 
-function renderSchedules(){
- const sorted=[...schedules].sort((a,b)=>a.time.localeCompare(b.time));
+function renderSchedules() {
+  const sorted = [...schedules].sort((a, b) =>
+    a.time.localeCompare(b.time)
+  );
 
- $('scheduleList').innerHTML=sorted.length
- ? sorted.map(s=>`
-   <div class="row">
-     <div>
-       <strong>${esc(s.time)} · ${esc(s.kind)}</strong>
-       <small>${esc(s.day_rule==='everyday'?'Setiap hari':s.day_rule==='weekdays'?'Senin–Jumat':'Sabtu–Minggu')} · ${esc(s.description||'')}</small>
-     </div>
-     <div class="actions">
-       <button class="secondary" onclick="editSchedule('${s.id}')">Edit</button>
-       <button class="danger" onclick="removeRow('brace_schedules','${s.id}')">Hapus</button>
-     </div>
-   </div>
- `).join('')
- : '<div class="empty">Belum ada jadwal.</div>';
+  $('scheduleList').innerHTML = sorted.length
+    ? sorted.map(s => `
+      <div class="row">
+        <div>
+          <strong>${esc(s.time)} · ${esc(s.kind)}</strong>
+          <small>
+            ${esc(
+              s.day_rule === 'everyday'
+                ? 'Setiap hari'
+                : s.day_rule === 'weekdays'
+                  ? 'Senin–Jumat'
+                  : 'Sabtu–Minggu'
+            )}
+            · ${esc(s.description || '')}
+          </small>
+        </div>
+        <button class="danger"
+          onclick="removeRow('brace_schedules','${s.id}')">
+          Hapus
+        </button>
+      </div>
+    `).join('')
+    : '<div class="empty">Belum ada jadwal.</div>';
 }
-
- $('scheduleList').innerHTML=sorted.length?sorted.map(s=>`<div class="row"><div><strong>${esc(s.time)} · ${esc(s.kind)}</strong><small>${esc(s.day_rule==='everyday'?'Setiap hari':s.day_rule==='weekdays'?'Senin–Jumat':'Sabtu–Minggu')} · ${esc(s.description||'')}</small></div><button class="danger" onclick="removeRow('brace_schedules','${s.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada jadwal.</d
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function dayMatches(rule){let d=new Date().getDay();return rule==='everyday'||(rule==='weekdays'&&d>=1&&d<=5)||(rule==='weekends'&&(d===0||d===6));}
 
@@ -317,8 +326,21 @@ function renderControls(){
  `).join('')
  : '<div class="empty">Belum ada jadwal kontrol.</div>';
 }
+$('controlForm').onsubmit = async e => {
+  e.preventDefault();
 
-t=async e=>{e.preventDefault();await addRow('control_appointments',{control_date:$('controlDate').value,control_time:$('controlTime').value||null,place:$('controlPlace').value.trim(),note:$('controlNote').value.trim()});e.target.reset();};
+  const ok = await addRow('control_appointments', {
+    control_date: $('controlDate').value,
+    control_time: $('controlTime').value || null,
+    place: $('controlPlace').value.trim(),
+    note: $('controlNote').value.trim()
+  });
+
+  if (ok) {
+    e.target.reset();
+  }
+};
+
 function renderHistory(){
  $('historyList').innerHTML=checklist.length?checklist.map(r=>`<div class="row"><div><strong>${dateLabel(r.check_date)}</strong><small>${r.completed_count||0} dari ${tasks.length} checklist selesai</small></div><span class="pill">${Math.round((r.completed_count||0)/tasks.length*100)}%</span></div>`).join(''):'<div class="empty">Belum ada riwayat. Simpan checklist harian untuk mulai mencatat.</div>';
 }
