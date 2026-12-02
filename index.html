@@ -126,9 +126,23 @@ $('loginBtn').onclick = async () => {
  if(error) return msg('authMsg',error.message,'error');
 };
 $('logoutBtn').onclick=async()=>{await db.auth.signOut();};
-db.auth.onAuthStateChange(async (_event,session)=>{
- user=session?.user||null;
- if(user){showApp();await loadAll();}else showAuth();
+db.auth.onAuthStateChange((_event, session) => {
+  user = session?.user || null;
+
+  if (user) {
+    showApp();
+
+    // Jalankan pemuatan database setelah callback autentikasi selesai.
+    setTimeout(() => {
+      loadAll().catch(error => {
+        console.error('Gagal memuat data:', error);
+        alert('Gagal memuat data: ' + error.message);
+      });
+    }, 0);
+
+  } else {
+    showAuth();
+  }
 });
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
