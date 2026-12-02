@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#176b62">
+<title>CTEV Brace Reminder</title>
+<style>
+:root{--teal:#176b62;--pale:#e8f4f1;--ink:#183331;--muted:#6d8581;--bg:#f4f8f7;--line:#e1ece9;--red:#bd514b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(120deg,#145d55,#27877a);color:white;padding:24px max(18px,calc((100% - 1080px)/2))}
+header h1{margin:14px 0 4px;font-size:30px}header p{margin:0;color:#d9efeb;font-size:14px}
+main{max-width:1080px;margin:auto;padding:20px 16px 48px}.auth{max-width:430px;margin:35px auto}.card{background:white;border:1px solid var(--line);border-radius:17px;padding:18px;box-shadow:0 8px 24px #1a4b440c;margin-bottom:15px}
+h2{font-size:17px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px}label{display:block;margin:12px 0 6px;font-size:12px;font-weight:700;color:#526b67}
+input,textarea,select{width:100%;padding:11px;border:1px solid #dce8e5;border-radius:10px;font:inherit;font-size:14px;background:white;color:var(--ink)}textarea{min-height:78px}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--teal);color:white;font-weight:700;cursor:pointer}button.secondary{background:var(--pale);color:var(--teal)}button.danger{background:#fff0ef;color:var(--red)}
+.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:15px}.tab{white-space:nowrap;background:white;color:var(--muted);border:1px solid var(--line)}.tab.active{background:var(--teal);color:white}
+.panel{display:none}.panel.active{display:block}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row strong{font-size:14px}.row small{display:block;color:var(--muted);margin-top:3px}.pill{font-size:11px;border-radius:30px;background:var(--pale);color:var(--teal);padding:5px 8px;font-weight:700}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.check{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.check input{width:18px;margin-top:3px;accent-color:var(--teal)}.check label{margin:0;color:var(--ink);font-size:14px}.notice{background:#fff8e9;border:1px solid #f2e2c3;color:#765b2d;padding:12px;border-radius:11px;font-size:12px;line-height:1.5;margin-top:12px}
+#app{display:none}.status{font-size:12px;margin-top:10px;color:var(--muted)}.error{color:#b23c36}.success{color:var(--teal)}.clock{font-size:34px;font-weight:800}.empty{background:#f7faf9;padding:14px;border-radius:10px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}header h1{font-size:25px}.formgrid{grid-template-columns:1fr 1fr}}
+</style>
+<!-- Supabase JavaScript client v2 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header><div style="font-size:13px;font-weight:800;letter-spacing:.08em">CTEV CARE • DAILY COMPANION</div><h1>CTEV Brace Reminder</h1><p>Pengingat dan pemantauan pemakaian brace setiap hari.</p></header>
+<main>
+<section id="auth" class="auth card">
+<h2>Masuk ke akun CTEV</h2>
+<p class="muted">Daftar akun baru atau masuk untuk menyimpan data ke Supabase.</p>
+<label>Email</label><input id="email" type="email" placeholder="nama@email.com" autocomplete="email">
+<label>Password</label><input id="password" type="password" placeholder="Minimal 6 karakter" autocomplete="current-password">
+<div class="actions"><button id="loginBtn">Masuk</button><button class="secondary" id="signupBtn">Daftar akun</button></div>
+<div id="authMsg" class="status"></div>
+<div class="notice">Sebelum digunakan, isi URL dan anon key Supabase pada bagian konfigurasi di dalam file index.html.</div>
+</section>
+
+<section id="app">
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<div><div class="muted">WAKTU SEKARANG</div><div class="clock" id="clock">--:--</div><div class="muted" id="today"></div></div>
+<div class="actions"><button class="secondary" id="notifyBtn">Aktifkan notifikasi</button><button class="danger" id="logoutBtn">Keluar</button></div>
+</div>
+<nav class="tabs">
+<button class="tab active" data-tab="dashboard">Ringkasan</button><button class="tab" data-tab="schedule">Jadwal & Alarm</button><button class="tab" data-tab="checklist">Checklist</button><button class="tab" data-tab="notes">Catatan</button><button class="tab" data-tab="controls">Jadwal kontrol</button><button class="tab" data-tab="history">Riwayat</button>
+</nav>
+
+<section class="panel active" id="dashboard">
+<div class="grid">
+<div class="card"><h2>Jadwal hari ini</h2><div id="dashSchedules" class="empty">Memuat...</div></div>
+<div class="card"><h2>Progres checklist</h2><div class="clock" id="progress">0%</div><div class="muted" id="progressText">0 dari 5 kegiatan</div></div>
+<div class="card"><h2>Kontrol berikutnya</h2><div id="nextControl" class="empty">Belum ada jadwal kontrol.</div></div>
+<div class="card"><h2>Pengingat</h2><p class="muted">Alarm berbunyi saat halaman website terbuka. Izinkan notifikasi browser agar pengingat dapat ditampilkan.</p><button id="testAlarm">Tes alarm</button></div>
+</div>
+</section>
+
+<section class="panel" id="schedule">
+<div class="grid">
+<div class="card"><h2>Tambah jadwal pemakaian</h2>
+<form id="scheduleForm"><label>Jenis pengingat</label><select id="schedKind"><option>Mulai memakai brace</option><option>Lepas / jeda brace</option><option>Pemeriksaan kondisi kulit</option></select>
+<div class="formgrid"><div><label>Jam</label><input id="schedTime" type="time" required></div><div><label>Hari</label><select id="schedDay"><option value="everyday">Setiap hari</option><option value="weekdays">Senin–Jumat</option><option value="weekends">Sabtu–Minggu</option></select></div></div>
+<label>Keterangan</label><input id="schedDesc" placeholder="Keterangan opsional"><div class="actions"><button>Simpan jadwal</button></div></form></div>
+<div class="card"><h2>Daftar jadwal</h2><div id="scheduleList" class="empty">Belum ada jadwal.</div></div>
+</div><div class="notice">Atur durasi dan waktu pemakaian sesuai instruksi dokter/klinik CTEV. Aplikasi tidak menentukan dosis pemakaian brace.</div>
+</section>
+
+<section class="panel" id="checklist">
+<div class="card"><h2>Checklist harian</h2><p class="muted" id="checkDate"></p><div id="checkList"></div><div class="actions"><button id="saveChecklist">Simpan checklist</button></div></div>
+</section>
+
+<section class="panel" id="notes">
+<div class="grid">
+<div class="card"><h2>Tambah catatan</h2><form id="noteForm"><label>Tanggal</label><input id="noteDate" type="date" required>
+<label>Kondisi kulit</label><select id="skin"><option>Normal</option><option>Kemerahan</option><option>Lecet / luka</option><option>Iritasi</option><option>Lainnya</option></select>
+<label>Kenyamanan anak</label><select id="comfort"><option>Nyaman</option><option>Agak rewel</option><option>Tidak nyaman</option></select>
+<label>Catatan / keluhan</label><textarea id="noteText" placeholder="Tuliskan kondisi atau kendala..."></textarea><div class="actions"><button>Simpan catatan</button></div></form></div>
+<div class="card"><h2>Catatan tersimpan</h2><div id="notesList" class="empty">Belum ada catatan.</div></div>
+</div></section>
+
+<section class="panel" id="controls">
+<div class="grid">
+<div class="card"><h2>Tambah jadwal kontrol</h2><form id="controlForm"><label>Tanggal kontrol</label><input id="controlDate" type="date" required><label>Jam</label><input id="controlTime" type="time"><label>Tempat / dokter / klinik</label><input id="controlPlace" placeholder="Nama klinik atau dokter"><label>Catatan</label><textarea id="controlNote"></textarea><div class="actions"><button>Simpan kontrol</button></div></form></div>
+<div class="card"><h2>Daftar kontrol</h2><div id="controlsList" class="empty">Belum ada jadwal kontrol.</div></div>
+</div></section>
+
+<section class="panel" id="history">
+<div class="card"><h2>Riwayat checklist</h2><p class="muted">Riwayat berasal dari checklist yang sudah disimpan.</p><div id="historyList" class="empty">Belum ada riwayat.</div></div>
+</section>
+</section>
+</main>
+<script>
+// ==================== KONFIGURASI SUPABASE ====================
+// Ganti dua nilai ini dari Supabase Dashboard > Project Settings > API.
+const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+// Jangan pernah memasukkan service_role key ke website/browser.
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = id => document.getElementById(id);
+const today = () => new Date().toLocaleDateString('en-CA');
+const dateLabel = d => d ? new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}) : '-';
+const tasks = [
+ 'Memakai brace sesuai jadwal yang ditentukan',
+ 'Memeriksa posisi dan kekencangan brace',
+ 'Memeriksa kulit (kemerahan, lecet, atau iritasi)',
+ 'Memastikan anak merasa nyaman',
+ 'Mencatat keluhan atau kendala'
+];
+let user = null, schedules = [], checklist = null, notes = [], controls = [], alarmSeen = {};
+let activeTab = 'dashboard';
+
+function msg(el,text,kind=''){ $(el).textContent=text; $(el).className='status '+kind; }
+function validConfig(){return !SUPABASE_URL.includes('YOUR_PROJECT_ID')&&!SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY')}
+function showApp(){ $('auth').style.display='none'; $('app').style.display='block'; }
+function showAuth(){ $('auth').style.display='block'; $('app').style.display='none'; }
+
+$('signupBtn').onclick = async () => {
+ if(!validConfig()) return msg('authMsg','Isi SUPABASE_URL dan SUPABASE_ANON_KEY terlebih dahulu.','error');
+ const {error}=await db.auth.signUp({email:$('email').value.trim(),password:$('password').value});
+ if(error) return msg('authMsg',error.message,'error');
+ msg('authMsg','Pendaftaran berhasil. Jika konfirmasi email aktif, cek inbox untuk verifikasi.','success');
+};
+$('loginBtn').onclick = async () => {
+ if(!validConfig()) return msg('authMsg','Isi SUPABASE_URL dan SUPABASE_ANON_KEY terlebih dahulu.','error');
+ const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+ if(error) return msg('authMsg',error.message,'error');
+};
+$('logoutBtn').onclick=async()=>{await db.auth.signOut();};
+db.auth.onAuthStateChange(async (_event,session)=>{
+ user=session?.user||null;
+ if(user){showApp();await loadAll();}else showAuth();
+});
+
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+ activeTab=b.dataset.tab;
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+ document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===activeTab));
+ if(activeTab==='checklist') renderChecklist();
+});
+
+async function getRows(table,order='created_at'){
+ const {data,error}=await db.from(table).select('*').order(order,{ascending:false});
+ if(error){console.error(table,error);alert('Gagal memuat '+table+': '+error.message);return [];}
+ return data||[];
+}
+async function loadAll(){
+ [schedules,notes,controls]=await Promise.all([getRows('brace_schedules','time'),getRows('daily_notes','note_date'),getRows('control_appointments','control_date')]);
+ const {data,error}=await db.from('daily_checklists').select('*').order('check_date',{ascending:false});
+ if(error) console.error(error);
+ checklist=data||[];
+ renderSchedules();renderNotes();renderControls();renderHistory();renderChecklist();renderDashboard();
+}
+async function addRow(table,row){
+ const {error}=await db.from(table).insert({...row,user_id:user.id});
+ if(error){alert('Tidak berhasil menyimpan: '+error.message);return false;}
+ await loadAll();return true;
+}
+async function removeRow(table,id){
+ if(!confirm('Hapus data ini?'))return;
+ const {error}=await db.from(table).delete().eq('id',id);
+ if(error){alert(error.message);return;} await loadAll();
+}
+
+$('scheduleForm').onsubmit=async e=>{
+ e.preventDefault();
+ await addRow('brace_schedules',{kind:$('schedKind').value,time:$('schedTime').value,day_rule:$('schedDay').value,description:$('schedDesc').value.trim(),enabled:true});
+ e.target.reset();
+};
+function renderSchedules(){
+ const sorted=[...schedules].sort((a,b)=>a.time.localeCompare(b.time));
+ $('scheduleList').innerHTML=sorted.length?sorted.map(s=>`<div class="row"><div><strong>${esc(s.time)} · ${esc(s.kind)}</strong><small>${esc(s.day_rule==='everyday'?'Setiap hari':s.day_rule==='weekdays'?'Senin–Jumat':'Sabtu–Minggu')} · ${esc(s.description||'')}</small></div><button class="danger" onclick="removeRow('brace_schedules','${s.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada jadwal.</div>';
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function dayMatches(rule){let d=new Date().getDay();return rule==='everyday'||(rule==='weekdays'&&d>=1&&d<=5)||(rule==='weekends'&&(d===0||d===6));}
+
+function renderChecklist(){
+ const d=today(),record=checklist.find(x=>x.check_date===d),values=record?.items||{};
+ $('checkDate').textContent=dateLabel(d);
+ $('checkList').innerHTML=tasks.map((t,i)=>`<div class="check"><input type="checkbox" id="task${i}" ${values[i]?'checked':''}><label for="task${i}">${t}</label></div>`).join('');
+ updateProgress();
+}
+function getTaskValues(){return Object.fromEntries(tasks.map((_,i)=>[i,$('task'+i).checked]));}
+function updateProgress(){
+ let r=checklist.find(x=>x.check_date===today()),items=r?.items||{};
+ // When checklist panel is visible, read current checkbox state.
+ if($('task0')) items=getTaskValues();
+ const done=tasks.filter((_,i)=>items[i]).length,p=Math.round(done/tasks.length*100);
+ $('progress').textContent=p+'%';$('progressText').textContent=done+' dari '+tasks.length+' kegiatan';
+}
+$('saveChecklist').onclick=async()=>{
+ const items=getTaskValues(),date=today(),existing=checklist.find(x=>x.check_date===date);
+ let query;
+ if(existing) query=await db.from('daily_checklists').update({items,completed_count:Object.values(items).filter(Boolean).length}).eq('id',existing.id);
+ else query=await db.from('daily_checklists').insert({user_id:user.id,check_date:date,items,completed_count:Object.values(items).filter(Boolean).length});
+ if(query.error){alert(query.error.message);return;}await loadAll();alert('Checklist tersimpan.');
+};
+function renderNotes(){
+ $('notesList').innerHTML=notes.length?notes.map(n=>`<div class="row"><div><strong>${dateLabel(n.note_date)} · ${esc(n.skin_condition)}</strong><small>Kenyamanan: ${esc(n.comfort_level)}</small><small>${esc(n.note_text||'Tanpa catatan tambahan')}</small></div><button class="danger" onclick="removeRow('daily_notes','${n.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada catatan.</div>';
+}
+$('noteDate').value=today();
+$('noteForm').onsubmit=async e=>{e.preventDefault();await addRow('daily_notes',{note_date:$('noteDate').value,skin_condition:$('skin').value,comfort_level:$('comfort').value,note_text:$('noteText').value.trim()});e.target.reset();$('noteDate').value=today();};
+function renderControls(){
+ const upcoming=controls.filter(c=>c.control_date>=today()).sort((a,b)=>a.control_date.localeCompare(b.control_date));
+ $('nextControl').innerHTML=upcoming.length?`<strong>${dateLabel(upcoming[0].control_date)}</strong><div class="muted">${esc(upcoming[0].control_time||'Jam belum diatur')} · ${esc(upcoming[0].place||'Tempat belum diisi')}</div>`:'Belum ada jadwal kontrol.';
+ $('controlsList').innerHTML=controls.length?controls.map(c=>`<div class="row"><div><strong>${dateLabel(c.control_date)} ${esc(c.control_time||'')}</strong><small>${esc(c.place||'')}</small><small>${esc(c.note||'')}</small></div><button class="danger" onclick="removeRow('control_appointments','${c.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada jadwal kontrol.</div>';
+}
+$('controlForm').onsubmit=async e=>{e.preventDefault();await addRow('control_appointments',{control_date:$('controlDate').value,control_time:$('controlTime').value||null,place:$('controlPlace').value.trim(),note:$('controlNote').value.trim()});e.target.reset();};
+function renderHistory(){
+ $('historyList').innerHTML=checklist.length?checklist.map(r=>`<div class="row"><div><strong>${dateLabel(r.check_date)}</strong><small>${r.completed_count||0} dari ${tasks.length} checklist selesai</small></div><span class="pill">${Math.round((r.completed_count||0)/tasks.length*100)}%</span></div>`).join(''):'<div class="empty">Belum ada riwayat. Simpan checklist harian untuk mulai mencatat.</div>';
+}
+function renderDashboard(){
+ const todays=schedules.filter(s=>s.enabled&&dayMatches(s.day_rule)).sort((a,b)=>a.time.localeCompare(b.time));
+ $('dashSchedules').innerHTML=todays.length?todays.map(s=>`<div class="row"><div><strong>${esc(s.time)}</strong><small>${esc(s.kind)}</small></div><span class="pill">Pengingat</span></div>`).join(''):'Belum ada jadwal untuk hari ini.';
+ renderControls();updateProgress();
+}
+function clockTick(){
+ const now=new Date(),hhmm=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+ $('clock').textContent=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+ $('today').textContent=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ schedules.filter(s=>s.enabled&&s.time===hhmm&&dayMatches(s.day_rule)).forEach(s=>{
+   const k=today()+'_'+s.id;if(alarmSeen[k])return;alarmSeen[k]=true;
+   if('Notification'in window&&Notification.permission==='granted')new Notification('CTEV Brace Reminder',{body:s.kind+(s.description?' — '+s.description:'')});
+   try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.12;o.start();setTimeout(()=>{o.stop();a.close()},850);}catch(e){}
+ });
+}
+$('notifyBtn').onclick=async()=>{if(!('Notification'in window))return alert('Browser tidak mendukung notifikasi.');const p=await Notification.requestPermission();alert('Izin notifikasi: '+p);};
+$('testAlarm').onclick=()=>{if('Notification'in window&&Notification.permission==='granted')new Notification('CTEV Brace Reminder',{body:'Ini tes pengingat.'});alert('Tes pengingat CTEV. Pastikan volume perangkat aktif.');};
+setInterval(clockTick,10000);clockTick();
+</script>
+</body></html>
