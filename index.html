@@ -209,6 +209,136 @@ async function addRow(table, row) {
     return false;
   }
 }
+
+
+async function updateRow(table, id, changes) {
+  if (!user || !user.id) {
+    alert('Silakan login kembali.');
+    return false;
+  }
+
+  const { error } = await db
+    .from(table)
+    .update(changes)
+    .eq('id', id)
+    .eq('user_id', user.id);
+
+  if (error) {
+    alert('Gagal memperbarui data: ' + error.message);
+    console.error(error);
+    return false;
+  }
+
+  await loadAll();
+  alert('Data berhasil diperbarui.');
+  return true;
+}
+
+// EDIT JADWAL BRACE
+async function editSchedule(id) {
+  const s = schedules.find(x => String(x.id) === String(id));
+  if (!s) return alert('Jadwal tidak ditemukan.');
+
+  const kind = prompt('Jenis pengingat:', s.kind);
+  if (kind === null) return;
+
+  const time = prompt('Jam (HH:MM):', s.time);
+  if (time === null) return;
+  if (!/^\d{2}:\d{2}$/.test(time)) {
+    return alert('Format jam harus HH:MM.');
+  }
+
+  const day = prompt(
+    'Hari: everyday, weekdays, atau weekends',
+    s.day_rule
+  );
+  if (day === null) return;
+  if (!['everyday', 'weekdays', 'weekends'].includes(day)) {
+    return alert('Pilihan hari tidak valid.');
+  }
+
+  const description = prompt('Keterangan:', s.description || '');
+  if (description === null) return;
+
+  await updateRow('brace_schedules', id, {
+    kind: kind.trim(),
+    time,
+    day_rule: day,
+    description: description.trim()
+  });
+}
+
+// EDIT CATATAN HARIAN
+async function editNote(id) {
+  const n = notes.find(x => String(x.id) === String(id));
+  if (!n) return alert('Catatan tidak ditemukan.');
+
+  const date = prompt('Tanggal (YYYY-MM-DD):', n.note_date);
+  if (date === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return alert('Format tanggal tidak valid.');
+  }
+
+  const skin = prompt(
+    'Kondisi kulit:',
+    n.skin_condition
+  );
+  if (skin === null) return;
+
+  const comfort = prompt(
+    'Kenyamanan anak:',
+    n.comfort_level
+  );
+  if (comfort === null) return;
+
+  const noteText = prompt(
+    'Catatan / keluhan:',
+    n.note_text || ''
+  );
+  if (noteText === null) return;
+
+  await updateRow('daily_notes', id, {
+    note_date: date,
+    skin_condition: skin.trim(),
+    comfort_level: comfort.trim(),
+    note_text: noteText.trim()
+  });
+}
+
+// EDIT JADWAL KONTROL
+async function editControl(id) {
+  const c = controls.find(x => String(x.id) === String(id));
+  if (!c) return alert('Jadwal kontrol tidak ditemukan.');
+
+  const date = prompt(
+    'Tanggal kontrol (YYYY-MM-DD):',
+    c.control_date
+  );
+  if (date === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return alert('Format tanggal tidak valid.');
+  }
+
+  const time = prompt('Jam kontrol (HH:MM):', c.control_time || '');
+  if (time === null) return;
+  if (time && !/^\d{2}:\d{2}$/.test(time)) {
+    return alert('Format jam harus HH:MM.');
+  }
+
+  const place = prompt('Tempat / dokter / klinik:', c.place || '');
+  if (place === null) return;
+
+  const note = prompt('Catatan:', c.note || '');
+  if (note === null) return;
+
+  await updateRow('control_appointments', id, {
+    control_date: date,
+    control_time: time || null,
+    place: place.trim(),
+    note: note.trim()
+  });
+}
+
 async function removeRow(table,id){
  if(!confirm('Hapus data ini?'))return;
  const {error}=await db.from(table).delete().eq('id',id);
@@ -217,13 +347,36 @@ async function removeRow(table,id){
 
 $('scheduleForm').onsubmit=async e=>{
  e.preventDefault();
- await addRow('brace_schedules',{kind:$('schedKind').value,time:$('schedTime').value,day_rule:$('schedDay').value,description:$('schedDesc').value.trim(),enabled:true});
- e.target.reset();
+ const ok=await addRow('brace_schedules',{
+  kind:$('schedKind').value,
+  time:$('schedTime').value,
+  day_rule:$('schedDay').value,
+  description:$('schedDesc').value.trim(),
+  enabled:true
+ });
+ if(ok) e.target.reset();
 };
+
 function renderSchedules(){
  const sorted=[...schedules].sort((a,b)=>a.time.localeCompare(b.time));
- $('scheduleList').innerHTML=sorted.length?sorted.map(s=>`<div class="row"><div><strong>${esc(s.time)} · ${esc(s.kind)}</strong><small>${esc(s.day_rule==='everyday'?'Setiap hari':s.day_rule==='weekdays'?'Senin–Jumat':'Sabtu–Minggu')} · ${esc(s.description||'')}</small></div><button class="danger" onclick="removeRow('brace_schedules','${s.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada jadwal.</div>';
+
+ $('scheduleList').innerHTML=sorted.length
+ ? sorted.map(s=>`
+   <div class="row">
+     <div>
+       <strong>${esc(s.time)} · ${esc(s.kind)}</strong>
+       <small>${esc(s.day_rule==='everyday'?'Setiap hari':s.day_rule==='weekdays'?'Senin–Jumat':'Sabtu–Minggu')} · ${esc(s.description||'')}</small>
+     </div>
+     <div class="actions">
+       <button class="secondary" onclick="editSchedule('${s.id}')">Edit</button>
+       <button class="danger" onclick="removeRow('brace_schedules','${s.id}')">Hapus</button>
+     </div>
+   </div>
+ `).join('')
+ : '<div class="empty">Belum ada jadwal.</div>';
 }
+
+ $('scheduleList').innerHTML=sorted.length?sorted.map(s=>`<div class="row"><div><strong>${esc(s.time)} · ${esc(s.kind)}</strong><small>${esc(s.day_rule==='everyday'?'Setiap hari':s.day_rule==='weekdays'?'Senin–Jumat':'Sabtu–Minggu')} · ${esc(s.description||'')}</small></div><button class="danger" onclick="removeRow('brace_schedules','${s.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada jadwal.</d
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function dayMatches(rule){let d=new Date().getDay();return rule==='everyday'||(rule==='weekdays'&&d>=1&&d<=5)||(rule==='weekends'&&(d===0||d===6));}
 
@@ -248,17 +401,67 @@ $('saveChecklist').onclick=async()=>{
  else query=await db.from('daily_checklists').insert({user_id:user.id,check_date:date,items,completed_count:Object.values(items).filter(Boolean).length});
  if(query.error){alert(query.error.message);return;}await loadAll();alert('Checklist tersimpan.');
 };
-function renderNotes(){
- $('notesList').innerHTML=notes.length?notes.map(n=>`<div class="row"><div><strong>${dateLabel(n.note_date)} · ${esc(n.skin_condition)}</strong><small>Kenyamanan: ${esc(n.comfort_level)}</small><small>${esc(n.note_text||'Tanpa catatan tambahan')}</small></div><button class="danger" onclick="removeRow('daily_notes','${n.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada catatan.</div>';
+function renderNotes(){ 
+ $('notesList').innerHTML=notes.length
+ ? notes.map(n=>`
+   <div class="row">
+     <div>
+       <strong>${dateLabel(n.note_date)} · ${esc(n.skin_condition)}</strong>
+       <small>Kenyamanan: ${esc(n.comfort_level)}</small>
+       <small>${esc(n.note_text||'Tanpa catatan tambahan')}</small>
+     </div>
+     <div class="actions">
+       <button class="secondary" onclick="editNote('${n.id}')">Edit</button>
+       <button class="danger" onclick="removeRow('daily_notes','${n.id}')">Hapus</button>
+     </div>
+   </div>
+ `).join('')
+ : '<div class="empty">Belum ada catatan.</div>';
 }
+
 $('noteDate').value=today();
-$('noteForm').onsubmit=async e=>{e.preventDefault();await addRow('daily_notes',{note_date:$('noteDate').value,skin_condition:$('skin').value,comfort_level:$('comfort').value,note_text:$('noteText').value.trim()});e.target.reset();$('noteDate').value=today();};
+$('noteForm').onsubmit=async e=>{
+ e.preventDefault();
+ const ok=await addRow('daily_notes',{
+  note_date:$('noteDate').value,
+  skin_condition:$('skin').value,
+  comfort_level:$('comfort').value,
+  note_text:$('noteText').value.trim()
+ });
+ if(ok){
+  e.target.reset();
+  $('noteDate').value=today();
+ }
+};
+
 function renderControls(){
- const upcoming=controls.filter(c=>c.control_date>=today()).sort((a,b)=>a.control_date.localeCompare(b.control_date));
- $('nextControl').innerHTML=upcoming.length?`<strong>${dateLabel(upcoming[0].control_date)}</strong><div class="muted">${esc(upcoming[0].control_time||'Jam belum diatur')} · ${esc(upcoming[0].place||'Tempat belum diisi')}</div>`:'Belum ada jadwal kontrol.';
- $('controlsList').innerHTML=controls.length?controls.map(c=>`<div class="row"><div><strong>${dateLabel(c.control_date)} ${esc(c.control_time||'')}</strong><small>${esc(c.place||'')}</small><small>${esc(c.note||'')}</small></div><button class="danger" onclick="removeRow('control_appointments','${c.id}')">Hapus</button></div>`).join(''):'<div class="empty">Belum ada jadwal kontrol.</div>';
+ const upcoming=controls
+   .filter(c=>c.control_date>=today())
+   .sort((a,b)=>a.control_date.localeCompare(b.control_date));
+
+ $('nextControl').innerHTML=upcoming.length
+ ? `<strong>${dateLabel(upcoming[0].control_date)}</strong>
+    <div class="muted">${esc(upcoming[0].control_time||'Jam belum diatur')} · ${esc(upcoming[0].place||'Tempat belum diisi')}</div>`
+ : 'Belum ada jadwal kontrol.';
+
+ $('controlsList').innerHTML=controls.length
+ ? controls.map(c=>`
+   <div class="row">
+     <div>
+       <strong>${dateLabel(c.control_date)} ${esc(c.control_time||'')}</strong>
+       <small>${esc(c.place||'')}</small>
+       <small>${esc(c.note||'')}</small>
+     </div>
+     <div class="actions">
+       <button class="secondary" onclick="editControl('${c.id}')">Edit</button>
+       <button class="danger" onclick="removeRow('control_appointments','${c.id}')">Hapus</button>
+     </div>
+   </div>
+ `).join('')
+ : '<div class="empty">Belum ada jadwal kontrol.</div>';
 }
-$('controlForm').onsubmit=async e=>{e.preventDefault();await addRow('control_appointments',{control_date:$('controlDate').value,control_time:$('controlTime').value||null,place:$('controlPlace').value.trim(),note:$('controlNote').value.trim()});e.target.reset();};
+
+t=async e=>{e.preventDefault();await addRow('control_appointments',{control_date:$('controlDate').value,control_time:$('controlTime').value||null,place:$('controlPlace').value.trim(),note:$('controlNote').value.trim()});e.target.reset();};
 function renderHistory(){
  $('historyList').innerHTML=checklist.length?checklist.map(r=>`<div class="row"><div><strong>${dateLabel(r.check_date)}</strong><small>${r.completed_count||0} dari ${tasks.length} checklist selesai</small></div><span class="pill">${Math.round((r.completed_count||0)/tasks.length*100)}%</span></div>`).join(''):'<div class="empty">Belum ada riwayat. Simpan checklist harian untuk mulai mencatat.</div>';
 }
