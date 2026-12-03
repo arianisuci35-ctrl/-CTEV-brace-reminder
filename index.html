@@ -473,11 +473,21 @@ $('testAlarm').onclick = async () => {
 
     alert('Permintaan pengiriman berhasil. Periksa notifikasi iPad.');
 
-  } catch (error) {
-    alert('Gagal mengirim tes Web Push: ' + error.message);
-    console.error(error);
+} catch (error) {
+  let detail = error.message || 'Error tidak diketahui';
+
+  if (error.context && typeof error.context.text === 'function') {
+    try {
+      detail += ' | Detail server: ' +
+        await error.context.clone().text();
+    } catch (readError) {
+      console.error(readError);
+    }
   }
-};
+
+  console.error('Detail Web Push:', error);
+  alert('Gagal mengirim tes Web Push:\n' + detail);
+}
 
 setInterval(clockTick,10000);clockTick();
 </script>
