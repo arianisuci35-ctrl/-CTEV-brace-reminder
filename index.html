@@ -448,6 +448,7 @@ $('notifyBtn').onclick = async () => {
 };
 
 
+
 $('testAlarm').onclick = async () => {
   try {
     const { data, error } = await db.functions.invoke(
@@ -473,21 +474,23 @@ $('testAlarm').onclick = async () => {
 
     alert('Permintaan pengiriman berhasil. Periksa notifikasi iPad.');
 
-} catch (error) {
-  let detail = error.message || 'Error tidak diketahui';
+  } catch (error) {
+    let detail = error?.message || String(error);
 
-  if (error.context && typeof error.context.text === 'function') {
-    try {
-      detail += ' | Detail server: ' +
-        await error.context.clone().text();
-    } catch (readError) {
-      console.error(readError);
+    if (error?.context && typeof error.context.clone === 'function') {
+      try {
+        const response = error.context.clone();
+        const body = await response.text();
+        detail += ' | HTTP ' + response.status + ': ' + body;
+      } catch (readError) {
+        console.error(readError);
+      }
     }
-  }
 
-  console.error('Detail Web Push:', error);
-  alert('Gagal mengirim tes Web Push:\n' + detail);
-}
+    console.error('Detail Web Push:', error);
+    alert('Gagal mengirim tes Web Push: ' + detail);
+  }
+};
 
 setInterval(clockTick,10000);clockTick();
 </script>
