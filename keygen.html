@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CTEV VAPID Key Generator</title>
+</head>
+<body>
+  <h2>CTEV VAPID Key Generator</h2>
+  <button id="generate">Buat VAPID Key</button>
+  <p>Public Key:</p>
+  <textarea id="pub" rows="4" style="width:100%"></textarea>
+  <p>Private Key:</p>
+  <textarea id="priv" rows="4" style="width:100%"></textarea>
+  <p id="status"></p>
+
+  <script>
+    function toBase64Url(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      bytes.forEach(b => binary += String.fromCharCode(b));
+      return btoa(binary)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    }
+
+    document.getElementById('generate').onclick = async () => {
+      try {
+        const pair = await crypto.subtle.generateKey(
+          { name: 'ECDSA', namedCurve: 'P-256' },
+          true,
+          ['sign', 'verify']
+        );
+
+        const publicKey = await crypto.subtle.exportKey('raw', pair.publicKey);
+        const privateJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+
+        document.getElementById('pub').value = toBase64Url(publicKey);
+        document.getElementById('priv').value = privateJwk.d;
+        document.getElementById('status').textContent =
+          'Berhasil membuat VAPID key di perangkat ini.';
+      } catch (error) {
+        document.getElementById('status').textContent =
+          'Gagal: ' + error.message;
+      }
+    };
+  </script>
+</body>
+</html>
