@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#176b62">
 <title>CTEV Brace Reminder</title>
+ <link rel="manifest" href="/manifest.json">
 <style>
 :root{--teal:#176b62;--pale:#e8f4f1;--ink:#183331;--muted:#6d8581;--bg:#f4f8f7;--line:#e1ece9;--red:#bd514b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
@@ -95,6 +96,28 @@ const SUPABASE_URL = "https://qazhohpywiiwxtoyxaal.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_n5gEbVHc5b6NSZ7hZg89ZA_Iz8-wWfU";
 // Jangan pernah memasukkan service_role key ke website/browser.
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let swRegistration = null;
+
+async function registerCTEVServiceWorker() {
+  if (!('serviceWorker' in navigator)) {
+    console.error('Service Worker tidak didukung.');
+    return;
+  }
+
+  try {
+    swRegistration = await navigator.serviceWorker.register('/sw.js');
+
+    await navigator.serviceWorker.ready;
+
+    console.log('CTEV Service Worker berhasil aktif.');
+  } catch (error) {
+    console.error('Service Worker gagal:', error);
+  }
+}
+
+registerCTEVServiceWorker();
+
 
 const $ = id => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -359,7 +382,36 @@ function clockTick(){
    try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.12;o.start();setTimeout(()=>{o.stop();a.close()},850);}catch(e){}
  });
 }
-$('notifyBtn').onclick=async()=>{if(!('Notification'in window))return alert('Browser tidak mendukung notifikasi.');const p=await Notification.requestPermission();alert('Izin notifikasi: '+p);};
+
+$('notifyBtn').onclick = async () => {
+  if (!('Notification' in window)) {
+    return alert('Browser tidak mendukung notifikasi.');
+  }
+
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return alert('Fitur Web Push tidak didukung browser ini.');
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+
+    if (permission !== 'granted') {
+      return alert('Izin notifikasi belum diberikan.');
+    }
+
+    const registration = await navigator.serviceWorker.ready;
+
+    alert(
+      'Izin notifikasi berhasil diberikan. ' +
+      'Service Worker siap. Langkah Web Push berikutnya belum dikonfigurasi.'
+    );
+
+  } catch (error) {
+    alert('Gagal mengaktifkan notifikasi: ' + error.message);
+    console.error(error);
+  }
+};
+
 $('testAlarm').onclick=()=>{if('Notification'in window&&Notification.permission==='granted')new Notification('CTEV Brace Reminder',{body:'Ini tes pengingat.'});alert('Tes pengingat CTEV. Pastikan volume perangkat aktif.');};
 setInterval(clockTick,10000);clockTick();
 </script>
