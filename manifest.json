@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "CTEV Brace Reminder",
+  "short_name": "CTEV Reminder",
+  "description": "Pengingat pemakaian brace dan pemantauan harian CTEV",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f8f7",
+  "theme_color": "#176b62"
+}
