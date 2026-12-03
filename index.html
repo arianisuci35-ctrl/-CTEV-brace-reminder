@@ -447,7 +447,38 @@ $('notifyBtn').onclick = async () => {
   }
 };
 
-$('testAlarm').onclick=()=>{if('Notification'in window&&Notification.permission==='granted')new Notification('CTEV Brace Reminder',{body:'Ini tes pengingat.'});alert('Tes pengingat CTEV. Pastikan volume perangkat aktif.');};
+
+$('testAlarm').onclick = async () => {
+  try {
+    const { data, error } = await db.functions.invoke(
+      'send-push',
+      { body: {} }
+    );
+
+    if (error) throw error;
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    if (!data?.total) {
+      return alert('Belum ada perangkat yang terdaftar.');
+    }
+
+    const failed = (data.results || []).filter(r => !r.success);
+
+    if (failed.length) {
+      return alert('Pengiriman gagal: ' + failed[0].error);
+    }
+
+    alert('Permintaan pengiriman berhasil. Periksa notifikasi iPad.');
+
+  } catch (error) {
+    alert('Gagal mengirim tes Web Push: ' + error.message);
+    console.error(error);
+  }
+};
+
 setInterval(clockTick,10000);clockTick();
 </script>
 </body></html>
